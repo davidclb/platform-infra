@@ -123,9 +123,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [observability]
     restart: unless-stopped
-    # read_only + tmpfs: the entrypoint writes haproxy.cfg at startup.
-    read_only: true
-    tmpfs: [/usr/local/etc/haproxy]
+    # Not read_only: the entrypoint renders haproxy.cfg at startup. The risk
+    # surface is the socket itself, mounted read-only above.
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
