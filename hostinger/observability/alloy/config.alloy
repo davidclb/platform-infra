@@ -24,9 +24,8 @@ discovery.relabel "containers" {
 }
 
 loki.source.docker "containers" {
-  host          = "tcp://socket-proxy:2375"
-  targets       = discovery.docker.containers.targets
-  relabel_rules = discovery.relabel.containers.rules
+  host    = "tcp://socket-proxy:2375"
+  targets = discovery.relabel.containers.output
 }
 
 loki.write "default" {
