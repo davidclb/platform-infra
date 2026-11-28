@@ -128,3 +128,15 @@ that disappears whenever the app that owns it is stopped or redeployed.
 - Grafana provisioning — https://grafana.com/docs/grafana/latest/administration/provisioning/
 - node_exporter README, "Docker" — https://github.com/prometheus/node_exporter
 - cAdvisor — https://github.com/google/cadvisor
+
+---
+
+**Amended 2026-11-28.** The stack grew past Prometheus+Alertmanager in the same
+compose project (`hostinger/observability/compose.yaml`): Grafana (UI, loopback
+only, admin password from a SOPS secret via `GF_SECURITY_ADMIN_PASSWORD_FILE`),
+Tempo (traces, OTLP on the `observability` network), Loki + Alloy (logs; Alloy
+reads the Docker API through a read-only socket-proxy, never the raw socket),
+node-exporter + cAdvisor. Same rules as before: digest-pinned images, nothing
+published publicly (UIs on 127.0.0.1 behind SSH tunnels), bounded retention on
+every store, `read_only` + `cap_drop: ALL` + `no-new-privileges` where the
+image allows it.

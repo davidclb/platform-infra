@@ -32,15 +32,23 @@ docker run --rm --entrypoint amtool -v "$PWD/alertmanager:/a:ro" "$A" check-conf
    - Send the bot any message, then read `chat.id` from `https://api.telegram.org/bot<token>/getUpdates`.
    - Store both values encrypted with SOPS, like the other secrets in `secrets/`.
 2. **The shared network**, once per host: `docker network create observability`.
-3. **Copy the stack** to `~/infra/observability` on the VPS. Then decrypt the two values into `secrets/telegram_bot_token` and `secrets/telegram_chat_id`: one value per file, no newline.
-   - Alertmanager runs as `nobody` (65534) and reads them through a bind mount, so: `chown 65534 secrets/* && chmod 400 secrets/*`.
+3. **Copy the stack** to `~/infra/observability` on the VPS. Then decrypt the values into `secrets/`, one value per file, no newline:
+   - `secrets/hostinger-observability/telegram.yaml` → `secrets/telegram_bot_token` + `secrets/telegram_chat_id`
+   - `secrets/hostinger-observability/grafana.yaml` (SOPS) → `secrets/grafana_admin_password` — Grafana reads it via `GF_SECURITY_ADMIN_PASSWORD_FILE`:
+     ```sh
+     sops -d secrets/hostinger-observability/grafana.yaml | yq -r .data.admin_password | ssh hostinger 'cat > ~/infra/observability/secrets/grafana_admin_password'
+     ```
+   - The services run as `nobody` (65534) and read them through bind mounts, so on the VPS: `chown 65534 secrets/* && chmod 400 secrets/*`.
    - `secrets/` is in `.gitignore`.
 4. `docker compose up -d`.
 5. **Each app joins the network.** In its compose file, the service that serves `/metrics` gets `networks: [default, observability]`, and `observability` is declared `external: true`. The app's file in `targets/` then becomes reachable.
 
 ## Checking it end to end
 
-- Through the SSH tunnel, http://localhost:9090/targets shows each app `UP`.
+- Through the SSH tunnels: `hostinger-prometheus` → http://localhost:9090/targets shows each app `UP` (plus the stack's own jobs: grafana, tempo, loki, alloy, node-exporter, cadvisor), `hostinger-grafana` → http://localhost:3000 (login `admin` + the SOPS password).
+- Grafana datasources Prometheus/Loki/Tempo are provisioned from `grafana/provisioning/`; dashboards from `grafana/dashboards/` (as code, read-only in the UI).
+- Traces in prod: once the API image with traces (MiraaBooste PR #53) is deployed, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://tempo:4318` in the app's env — the backend already joins the `observability` network.
+- Logs: Alloy ships all containers' stdout to Loki through the socket-proxy (read-only, allowlisted — never the raw socket).
 - http://localhost:9090/alerts lists the rules.
 - **A test alert, straight to Alertmanager**, to prove the Telegram delivery:
 
