@@ -1,0 +1,30 @@
+# Tempo single-binary, local storage only (ADR 0026 hardening: bounded disk).
+# Ghamr's API sends traces here over the observability network (OTLP/HTTP 4318).
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/traces
+
+# Bounded retention on the shared VPS: 7 days or 5GB, whichever first.
+overrides:
+  defaults:
+    metrics_generator:
+      processor:
+        service_graphs: {}
+usage_report:
+  reporting_enabled: false

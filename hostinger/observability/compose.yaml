@@ -1,9 +1,11 @@
-# The Hostinger observability stack (ADR 0026): Prometheus and Alertmanager.
-# Grafana, node-exporter and cAdvisor join it in a later change.
+# The Hostinger observability stack (ADR 0026, amended 2026-11-28):
+# Prometheus + Alertmanager (metrics/alerting), Grafana (UI), Tempo (traces),
+# Loki + Alloy (logs), node-exporter + cAdvisor (host/container saturation).
 #
 # Runs as its own compose project in ~/infra/observability, owned by no app.
-# Nothing is published publicly: both UIs bind to 127.0.0.1 and are reached
-# through the SSH tunnels (hostinger-prometheus, hostinger-grafana).
+# Nothing is published publicly: UIs bind to 127.0.0.1 and are reached through
+# the SSH tunnels (hostinger-prometheus, hostinger-grafana). Tempo's OTLP and
+# the internal services stay on the `observability` network only.
 
 name: observability
 
@@ -48,15 +50,122 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+  # Grafana's admin password, decrypted from SOPS at deploy time (README) and
+  # read via GF_SECURITY_ADMIN_PASSWORD_FILE — never in the image or the repo.
+  grafana:
+    image: grafana/grafana:12.3.0@sha256:70d9599b186ce287be0d2c5ba9a78acb2e86c1a68c9c41449454d0fc3eeb84e8
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD_FILE=/run/secrets/grafana_admin_password
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3000/
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    secrets: [grafana_admin_password]
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [observability]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  tempo:
+    # Traces backend. Ghamr's API reaches it as http://tempo:4318 over the
+    # observability network (OTEL_EXPORTER_OTLP_TRACES_ENDPOINT), off by default.
+    image: grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4
+    command: [-config.file=/etc/tempo/tempo.yaml]
+    volumes:
+      - ./tempo:/etc/tempo:ro
+      - tempo_data:/var/tempo
+    ports:
+      # Query frontend only, loopback; OTLP stays on the network.
+      - "127.0.0.1:3200:3200"
+    networks: [observability]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  loki:
+    image: grafana/loki:3.5.4@sha256:0b9846377113bc6a56eea2e56fe5963afdea2962178bd171190e30fa25157542
+    command: [-config.file=/etc/loki/loki-config.yaml]
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks: [observability]
+    restart: unless-stopped
+
+  alloy:
+    # Ships every container's stdout/stderr to Loki. It talks to the Docker
+    # API through socket-proxy (below) — never the raw socket on an exposed host.
+    image: grafana/alloy:v1.9.2@sha256:5039cc7a3cbde07120e757decc40f8f55f82c9bd0db45892a8b0e0c9a3371f4b
+    command: [run, /etc/alloy/config.alloy, --server.http.listen-addr=0.0.0.0:12345]
+    volumes:
+      - ./alloy:/etc/alloy:ro
+    depends_on: [socket-proxy]
+    networks: [observability]
+    restart: unless-stopped
+
+  socket-proxy:
+    # Read-only, allowlisted view of the Docker socket for Alloy.
+    image: tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    environment:
+      - CONTAINERS=1
+      - INFO=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [observability]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1@sha256:d00a542e409ee618a4edc67da14dd48c5da66726bbd5537ab2af9c1dfc442c8a
+    command: [--path.rootfs=/host]
+    volumes:
+      - /:/host:ro
+    ports:
+      - "127.0.0.1:9100:9100"
+    networks: [observability]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1@sha256:2981fb05889903af160f67c3b26066ca063229a50f956fc62c9952b0299fc9c7
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [observability]
+    restart: unless-stopped
+
 secrets:
   telegram_bot_token:
     file: ./secrets/telegram_bot_token
   telegram_chat_id:
     file: ./secrets/telegram_chat_id
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password
 
 volumes:
   prometheus_data:
   alertmanager_data:
+  grafana_data:
+  tempo_data:
+  loki_data:
 
 networks:
   # Created once on the host (docker network create observability); each
