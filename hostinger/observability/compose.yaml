@@ -123,7 +123,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [observability]
     restart: unless-stopped
+    # read_only + tmpfs: the entrypoint writes haproxy.cfg at startup.
     read_only: true
+    tmpfs: [/usr/local/etc/haproxy]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
