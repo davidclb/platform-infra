@@ -34,10 +34,11 @@ docker run --rm --entrypoint amtool -v "$PWD/alertmanager:/a:ro" "$A" check-conf
 2. **The shared network**, once per host: `docker network create observability`.
 3. **Copy the stack** to `~/infra/observability` on the VPS. Then decrypt the values into `secrets/`, one value per file, no newline:
    - `secrets/hostinger-observability/telegram.yaml` → `secrets/telegram_bot_token` + `secrets/telegram_chat_id`
-   - `secrets/hostinger-observability/grafana.yaml` (SOPS) → `secrets/grafana_admin_password` — Grafana reads it via `GF_SECURITY_ADMIN_PASSWORD_FILE`:
+   - `secrets/hostinger-observability/grafana.yaml` (SOPS) → Grafana admin password into the stack's `.env` (gitignored on the VPS) as `GRAFANA_ADMIN_PASSWORD`:
      ```sh
-     sops -d secrets/hostinger-observability/grafana.yaml | yq -r .data.admin_password | ssh hostinger 'cat > ~/infra/observability/secrets/grafana_admin_password'
+     sops -d secrets/hostinger-observability/grafana.yaml | yq -r .data.admin_password | ssh hostinger 'printf "GRAFANA_ADMIN_PASSWORD=%s\n" "$(cat)" >> ~/infra/observability/.env'
      ```
+     (GF_SECURITY_ADMIN_PASSWORD_FILE is not applied at boot by the grafana image, hence the env var.)
    - The services run as `nobody` (65534) and read them through bind mounts, so on the VPS: `chown 65534 secrets/* && chmod 400 secrets/*`.
    - `secrets/` is in `.gitignore`.
 4. `docker compose up -d`.
