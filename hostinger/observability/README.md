@@ -47,7 +47,7 @@ docker run --rm --entrypoint amtool -v "$PWD/alertmanager:/a:ro" "$A" check-conf
 
 - Through the SSH tunnels: `hostinger-prometheus` → http://localhost:9090/targets shows each app `UP` (plus the stack's own jobs: grafana, tempo, loki, alloy, node-exporter, cadvisor), `hostinger-grafana` → http://localhost:3000 (login `admin` + the SOPS password).
 - Grafana datasources Prometheus/Loki/Tempo are provisioned from `grafana/provisioning/`; dashboards from `grafana/dashboards/` (as code, read-only in the UI).
-- Traces in prod: once the API image with traces (MiraaBooste PR #53) is deployed, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://tempo:4318` in the app's env — the backend already joins the `observability` network.
+- Traces in prod: once the API image with traces (MiraaBooste PR #53) is deployed, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://tempo:4318/v1/traces` in the app's env (the OTLP/HTTP exporter needs the full path; a bare host:port gets 404) — the backend already joins the `observability` network. Newer images normalize this themselves (PR #54).
 - Logs: Alloy ships all containers' stdout to Loki through the socket-proxy (read-only, allowlisted — never the raw socket).
 - http://localhost:9090/alerts lists the rules.
 - **A test alert, straight to Alertmanager**, to prove the Telegram delivery:
