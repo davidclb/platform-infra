@@ -50,20 +50,21 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
-  # Grafana's admin password, decrypted from SOPS at deploy time (README) and
-  # read via GF_SECURITY_ADMIN_PASSWORD_FILE — never in the image or the repo.
+  # Grafana's admin password comes from GRAFANA_ADMIN_PASSWORD in the stack's
+  # .env on the VPS (gitignored; value decrypted from SOPS at deploy, see README).
+  # The _FILE variant is not applied at boot by this image, so the password
+  # goes through the env — visible in `docker inspect` on the VPS only.
   grafana:
     image: grafana/grafana:12.3.0@sha256:70d9599b186ce287be0d2c5ba9a78acb2e86c1a68c9c41449454d0fc3eeb84e8
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD_FILE=/run/secrets/grafana_admin_password
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=http://localhost:3000/
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
-    secrets: [grafana_admin_password]
     ports:
       - "127.0.0.1:3000:3000"
     networks: [observability]
@@ -158,8 +159,6 @@ secrets:
     file: ./secrets/telegram_bot_token
   telegram_chat_id:
     file: ./secrets/telegram_chat_id
-  grafana_admin_password:
-    file: ./secrets/grafana_admin_password
 
 volumes:
   prometheus_data:
