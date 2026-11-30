@@ -45,6 +45,7 @@ web-app:
     config:
       PORT: "8080"
       METRICS_ADDR: ":9464"   # /metrics served on its own listener, not via the Ingress
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://tempo.observability.svc.cluster.local:4318/v1/traces"  # lab traces -> homelab Tempo (ADR 0031/0023)
       DB_PATH: "data/ghamr.db"
       ADMIN_EMAIL: "admin@admin.fr"   # IsAdmin: the account with this exact email is admin
       FRONTEND_URL: "https://ghamrr-lab.site"
