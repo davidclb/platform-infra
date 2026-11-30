@@ -30,7 +30,7 @@ web-app:
       size: 1Gi
     image:
       repository: ghcr.io/davidclb/ghamr-backend
-      tag: sha-466a76086beff4d732bac8423148a51d0b160514
+      tag: sha-7343bcb264d626a525a9ad425e15e66143bdda77
     service:
       port: 80
       targetPort: 8080
@@ -59,7 +59,7 @@ web-app:
     name: frontend
     image:
       repository: ghcr.io/davidclb/ghamr-frontend
-      tag: sha-466a76086beff4d732bac8423148a51d0b160514
+      tag: sha-7343bcb264d626a525a9ad425e15e66143bdda77
     service:
       port: 80
       targetPort: 80
