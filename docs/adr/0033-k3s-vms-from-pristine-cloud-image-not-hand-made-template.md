@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-01). Supersedes the root-cause analysis of ADR 0022, though not its guard tasks.
+Accepted (2026-12-02), implemented in `terraform/ubuntu-image.tf` + `k3s-{master,worker}.tf`
+(image pinned to `release-20261017`). Supersedes the root-cause analysis of ADR 0022, though not its guard tasks.
 
 ## Context
 
@@ -35,6 +36,7 @@ These facts were collected on the freshly cloned VMs:
 | `/etc/init.d/qemu-guest-agent`: **0 bytes** (the package's `.dpkg-new` was 3117 bytes) | A file whose directory entry reached the disk before its data (page cache never flushed). This caused the "masked" state and the conffile prompt |
 | `/usr/lib/x86_64-linux-gnu/liburing.so.2.5` and `liburing-ffi.so.2.5`: **0 bytes** | Same mechanism, on a shared library |
 | `dpkg --verify` reported **nothing**, and `dpkg -S liburing.so.2` found no owner | The package's file list was lost too, so dpkg's own integrity check was blind. Only `find -type f -size 0` caught it |
+| `/etc/machine-id` = `94e400b8d4e7490aaa72f3f05c786a0c` on **both** VMs, equal to template 9000's `smbios1 uuid` (`94e400b8-d4e7-490a-aa72-f3f05c786a0c`) | systemd derived the machine-id from the template's SMBIOS UUID during that 28 s boot, and it was baked into the image: the template was never sealed (`truncate -s0 /etc/machine-id`). Every clone shares it, so systemd-networkd derives the same DHCP client-id/DUID (IP collision for any clone on DHCP; masked here only by static IPs) |
 | Same symptoms, byte for byte, on master **and** worker | Both were cloned from `vm_id = 9000` (`terraform/k3s-master.tf:20`, `k3s-worker.tf:20`) |
 
 Template 9000 is the **only element of the VM chain that is not in Git and not
@@ -65,9 +67,9 @@ have fixed it.
      content_type       = "import"        # needs Proxmox VE ≥ 8.4 and the `import` content type on `local`
      datastore_id       = "local"
      node_name          = "proxmox-800g3"
-     url                = "https://cloud-images.ubuntu.com/releases/noble/release-YYYYMMDD/ubuntu-24.04-server-cloudimg-amd64.img"
-     file_name          = "noble-server-cloudimg-amd64-YYYYMMDD.qcow2"
-     checksum           = "<sha256 from that release's SHA256SUMS>"
+     url                = "https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img"
+     file_name          = "ubuntu-24.04-server-cloudimg-amd64-20261017.qcow2"
+     checksum           = "04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"
      checksum_algorithm = "sha256"
    }
 
@@ -84,6 +86,9 @@ have fixed it.
      that dpkg's own metadata failed to provide. As with the LXC template
      (`cloud-init.tf`), take the date and the checksum from the publisher's
      `SHA256SUMS`, never from memory or a search result.
+   - Host checked on 2026-12-02: `pve-manager/8.4.21`, so `import_from` is available. The `local`
+     storage needed the `import` content type added once:
+     `pvesm set local --content vztmpl,iso,backup,snippets,import`.
    - If the Proxmox host is older than 8.4, or `local` does not allow `import`:
      use `content_type = "iso"` with a `.img` file name and `disk.file_id` instead
      (same idea, older mechanism). Check `pveversion` before choosing.
