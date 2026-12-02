@@ -5,14 +5,21 @@ resource "proxmox_virtual_environment_file" "vendor_data_agent" {
 
   source_raw {
     file_name = "vendor-data-agent.yaml"
-    data      = <<-EOF
-    #cloud-config
-    package_update: true
-    packages:
-      - qemu-guest-agent
-    runcmd:
-      - systemctl enable --now qemu-guest-agent
-    EOF
+    # yamlencode instead of a heredoc: the profile script is multi-line and
+    # must not depend on heredoc indentation rules.
+    data = join("\n", ["#cloud-config", yamlencode({
+      package_update = true
+      packages       = ["qemu-guest-agent"]
+      write_files = [{
+        path        = "/etc/profile.d/homelab.sh"
+        permissions = "0644"
+        owner       = "root:root"
+        content     = file("${path.module}/files/homelab-profile.sh")
+      }]
+      # qemu-guest-agent is a static unit (started by udev on the virtio port):
+      # `enable` has nothing to enable, `start` is what is needed (ADR 0033 §4).
+      runcmd = ["systemctl start qemu-guest-agent"]
+    })])
   }
 }
 
