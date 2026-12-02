@@ -45,6 +45,18 @@
             known_hosts: "{{ flux_known_hosts }}"
       no_log: true
 
+    - name: Create SOPS age key secret (entry name must end in .agekey for Flux)
+      kubernetes.core.k8s:
+        kubeconfig: /etc/rancher/k3s/k3s.yaml
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata: {name: sops-age, namespace: flux-system}
+          type: Opaque
+          stringData:
+            age.agekey: "{{ lookup('ansible.builtin.file', sops_age_key_file) }}"
+      no_log: true
+
     - name: Apply FluxInstance
       kubernetes.core.k8s:
         kubeconfig: /etc/rancher/k3s/k3s.yaml
