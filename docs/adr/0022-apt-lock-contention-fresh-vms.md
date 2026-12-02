@@ -1,7 +1,10 @@
 # ADR 0022: Guard every `apt:` task against fresh-VM lock contention
 
 ## Status
-Accepted
+Accepted. Root cause superseded by ADR 0033 (2026-12-01): the broken dpkg
+state was inherited from the hand-made template 9000, frozen mid-`apt` on
+2026-09-20, and was not a race with `unattended-upgrades`. The guard tasks
+below stay in place as harmless hygiene.
 
 ## Context
 

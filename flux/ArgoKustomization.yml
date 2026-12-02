@@ -13,5 +13,5 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  timeout: 3m0s
+  timeout: 10m0s   # wait: true covers the Argo HelmRelease install (CRDs + pods)
   wait: true

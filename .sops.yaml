@@ -1,0 +1,5 @@
+# .sops.yaml — règles de chiffrement : `sops -e -i fichier` suffit, sans options
+creation_rules:
+  - path_regex: ^secrets/.*\.(ya?ml|json)$
+    encrypted_regex: ^(data|stringData)$
+    age: age1pltdecr8fmxrxc4a7xs4qee3t4rahn5e5zz58zfj9pk6vqnlfamqwmr9ql
