@@ -35,6 +35,13 @@ spec:
       replicas: 0
     gateway:
       enabled: false
+    # memcached caches off: chart default chunksCache.allocatedMemory=8192 MB
+    # → pod request 9830Mi, unschedulable on 6 GiB nodes (S46 rebuild:
+    # helm install timeout). Not needed for one replica on a homelab.
+    chunksCache:
+      enabled: false
+    resultsCache:
+      enabled: false
     singleBinary:
       replicas: 1
       persistence:

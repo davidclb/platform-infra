@@ -1,0 +1,9 @@
+# Declared in Git: it was created by hand, and the S46 rebuild failed on
+# "namespaces postgres not found". prune disabled so that removing this file
+# never deletes the namespace and the databases it holds.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postgres
+  labels:
+    kustomize.toolkit.fluxcd.io/prune: disabled
